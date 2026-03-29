@@ -246,6 +246,20 @@ export interface Coordinates {
 }
 
 /**
+ * An individual text item that contributed to a reconstructed {@link TextLine}.
+ * Carries the original PDF bounding box so consumers can locate specific
+ * fragments within a line.
+ */
+export interface TextLineItem {
+  /** The text content of this item. */
+  text: string;
+  /** Bounding box in original PDF coordinates. */
+  bbox: Coordinates;
+  /** Whether this item came from OCR rather than native PDF text. */
+  fromOCR?: boolean;
+}
+
+/**
  * A reconstructed line of text with its original PDF bounding box coordinates.
  * Produced when {@link LiteParseConfig.textLineTracking} is enabled.
  */
@@ -258,6 +272,26 @@ export interface TextLine {
   lineNumber?: number;
   /** 1-indexed page number this line belongs to. */
   pageNum: number;
+  /** The individual text items that were combined to form this line, in rendering order. */
+  sourceItems: TextLineItem[];
+}
+
+/**
+ * JSON representation of a {@link TextLineItem}.
+ */
+export interface JsonTextLineItem {
+  /** The text content of this item. */
+  text: string;
+  /** X coordinate of the bounding box top-left corner, in PDF points. */
+  x: number;
+  /** Y coordinate of the bounding box top-left corner, in PDF points. */
+  y: number;
+  /** Width of the bounding box in PDF points. */
+  width: number;
+  /** Height of the bounding box in PDF points. */
+  height: number;
+  /** Whether this item came from OCR rather than native PDF text. */
+  fromOCR?: boolean;
 }
 
 /**
@@ -276,6 +310,8 @@ export interface JsonTextLine {
   height: number;
   /** Detected printed line number from the document margin. */
   lineNumber?: number;
+  /** The individual text items that were combined to form this line. */
+  sourceItems: JsonTextLineItem[];
 }
 
 /**

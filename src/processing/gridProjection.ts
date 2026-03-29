@@ -7,6 +7,7 @@ import {
   LiteParseConfig,
   ParsedPage,
   TextLine,
+  TextLineItem,
 } from "../core/types.js";
 import { PageData } from "../engines/pdf/interface.js";
 
@@ -1992,6 +1993,18 @@ function buildTextLines(
       text: lineText,
       bbox: unionBbox(boxes),
       pageNum,
+      sourceItems: boxes.map(
+        (box): TextLineItem => ({
+          text: box.str,
+          bbox: {
+            x: box.pageBbox?.x ?? box.x,
+            y: box.pageBbox?.y ?? box.y,
+            w: box.pageBbox?.w ?? box.w,
+            h: box.pageBbox?.h ?? box.h,
+          },
+          fromOCR: box.fromOCR || undefined,
+        })
+      ),
     });
   }
 

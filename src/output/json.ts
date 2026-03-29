@@ -31,6 +31,14 @@ export function buildJSON(pages: ParsedPage[]): ParseResultJson {
           width: tl.bbox.w,
           height: tl.bbox.h,
           lineNumber: tl.lineNumber,
+          sourceItems: tl.sourceItems.map((si) => ({
+            text: si.text,
+            x: si.bbox.x,
+            y: si.bbox.y,
+            width: si.bbox.w,
+            height: si.bbox.h,
+            fromOCR: si.fromOCR,
+          })),
         }));
       }
       return entry;

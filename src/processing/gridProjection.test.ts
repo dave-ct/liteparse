@@ -806,3 +806,140 @@ describe("end-to-end: parse → searchTextLines → bounding boxes", () => {
     expect(matches).toHaveLength(0);
   });
 });
+
+describe("sourceItems on textLines", () => {
+  const config = { ...DEFAULT_CONFIG, textLineTracking: true };
+
+  it("single item line has one sourceItem with matching bbox", () => {
+    const textItems = [
+      { str: "Hello World", x: 50, y: 100, width: 120, height: 12, w: 120, h: 12 },
+    ];
+    const pages = [{ pageNum: 1, width: 595, height: 842, textItems, images: [] }];
+    const result = projectPagesToGrid(pages, config);
+    const tl = result[0].textLines![0];
+    expect(tl.sourceItems).toHaveLength(1);
+    expect(tl.sourceItems[0].text).toBe("Hello World");
+    expect(tl.sourceItems[0].bbox.x).toBe(tl.bbox.x);
+    expect(tl.sourceItems[0].bbox.w).toBe(tl.bbox.w);
+  });
+
+  it("multi-item line preserves all components with individual bboxes", () => {
+    const textItems = [
+      { str: "Revenue:", x: 50, y: 100, width: 80, height: 12, w: 80, h: 12 },
+      { str: "$1,234,567", x: 300, y: 100, width: 100, height: 12, w: 100, h: 12 },
+    ];
+    const pages = [{ pageNum: 1, width: 612, height: 792, textItems, images: [] }];
+    const result = projectPagesToGrid(pages, config);
+    const tl = result[0].textLines![0];
+    expect(tl.sourceItems.length).toBeGreaterThanOrEqual(2);
+
+    // Find the individual components
+    const revenue = tl.sourceItems.find((si) => si.text.includes("Revenue"));
+    const amount = tl.sourceItems.find((si) => si.text.includes("$1,234,567"));
+    expect(revenue).toBeDefined();
+    expect(amount).toBeDefined();
+
+    // Individual bboxes should be tighter than the union line bbox
+    expect(revenue!.bbox.w).toBeLessThan(tl.bbox.w);
+    expect(amount!.bbox.w).toBeLessThan(tl.bbox.w);
+
+    // They should have different x positions
+    expect(amount!.bbox.x).toBeGreaterThan(revenue!.bbox.x);
+  });
+
+  it("sourceItems bboxes span the same range as the union line bbox", () => {
+    const textItems = [
+      { str: "Left", x: 10, y: 100, width: 40, height: 12, w: 40, h: 12 },
+      { str: "Right", x: 300, y: 100, width: 50, height: 12, w: 50, h: 12 },
+    ];
+    const pages = [{ pageNum: 1, width: 612, height: 792, textItems, images: [] }];
+    const result = projectPagesToGrid(pages, config);
+    const tl = result[0].textLines![0];
+
+    const minX = Math.min(...tl.sourceItems.map((si) => si.bbox.x));
+    const maxRight = Math.max(...tl.sourceItems.map((si) => si.bbox.x + si.bbox.w));
+
+    expect(minX).toBe(tl.bbox.x);
+    expect(maxRight).toBe(tl.bbox.x + tl.bbox.w);
+  });
+
+  it("can find exact word position within a line via sourceItems", () => {
+    // Use large gaps between items so bboxToLine doesn't merge them
+    const textItems = [
+      { str: "Name", x: 50, y: 100, width: 40, height: 12, w: 40, h: 12 },
+      { str: "Address", x: 200, y: 100, width: 70, height: 12, w: 70, h: 12 },
+      { str: "Phone", x: 400, y: 100, width: 50, height: 12, w: 50, h: 12 },
+    ];
+    const pages = [{ pageNum: 1, width: 612, height: 792, textItems, images: [] }];
+    const result = projectPagesToGrid(pages, config);
+    const tl = result[0].textLines![0];
+
+    // Find "Address" in sourceItems
+    const address = tl.sourceItems.find((si) => si.text.includes("Address"));
+    expect(address).toBeDefined();
+    expect(address!.bbox.x).toBe(200);
+    expect(address!.bbox.w).toBe(70);
+
+    // Its bbox is tighter than the full line
+    expect(address!.bbox.x).toBeGreaterThan(tl.bbox.x);
+    expect(address!.bbox.x + address!.bbox.w).toBeLessThan(tl.bbox.x + tl.bbox.w);
+  });
+
+  it("full pipeline: line number lookup returns sourceItems with component bboxes", () => {
+    const textItems = [];
+    for (let i = 0; i < 10; i++) {
+      const lineNum = i + 1;
+      const y = 100 + i * 15;
+      // Line number in left margin
+      textItems.push({
+        str: String(lineNum),
+        x: 20,
+        y,
+        width: 10,
+        height: 12,
+        w: 10,
+        h: 12,
+      });
+      // Body text — two separate items
+      textItems.push({
+        str: "Section",
+        x: 80,
+        y,
+        width: 60,
+        height: 12,
+        w: 60,
+        h: 12,
+      });
+      textItems.push({
+        str: `${lineNum}.${lineNum}`,
+        x: 200,
+        y,
+        width: 30,
+        height: 12,
+        w: 30,
+        h: 12,
+      });
+    }
+    const pages = [{ pageNum: 1, width: 612, height: 792, textItems, images: [] }];
+    const result = projectPagesToGrid(pages, config);
+
+    // Look up line 5 by line number
+    const line5 = result[0].textLines!.find((tl) => tl.lineNumber === 5);
+    expect(line5).toBeDefined();
+
+    // It should have sourceItems with individual bboxes
+    expect(line5!.sourceItems.length).toBeGreaterThanOrEqual(2);
+
+    // Each sourceItem should have valid coordinates
+    for (const si of line5!.sourceItems) {
+      expect(si.bbox.x).toBeGreaterThanOrEqual(0);
+      expect(si.bbox.w).toBeGreaterThan(0);
+      expect(si.bbox.h).toBeGreaterThan(0);
+    }
+
+    // The line number item should be in the left margin
+    const lineNumItem = line5!.sourceItems.find((si) => si.text.trim() === "5");
+    expect(lineNumItem).toBeDefined();
+    expect(lineNumItem!.bbox.x).toBeLessThan(50);
+  });
+});

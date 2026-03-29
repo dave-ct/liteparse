@@ -102,7 +102,7 @@ describe("searchItems", () => {
 });
 
 function textLine(text: string, x: number, y: number, w: number, h: number, pageNum = 1): TextLine {
-  return { text, bbox: { x, y, w, h }, pageNum };
+  return { text, bbox: { x, y, w, h }, pageNum, sourceItems: [{ text, bbox: { x, y, w, h } }] };
 }
 
 describe("searchTextLines", () => {

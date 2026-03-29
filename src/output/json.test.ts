@@ -213,7 +213,7 @@ describe("confidence field", () => {
 });
 
 describe("textLines in JSON output", () => {
-  it("includes textLines when present on page", () => {
+  it("includes textLines with sourceItems when present on page", () => {
     const pageWithTextLines = {
       ...mixedPage,
       textLines: [
@@ -221,12 +221,16 @@ describe("textLines in JSON output", () => {
           text: "Native text",
           bbox: { x: 10, y: 20, w: 100, h: 15 },
           pageNum: 1,
+          sourceItems: [{ text: "Native text", bbox: { x: 10, y: 20, w: 100, h: 15 } }],
         },
         {
           text: "OCR detected text",
           bbox: { x: 10, y: 50, w: 150, h: 20 },
           lineNumber: 5,
           pageNum: 1,
+          sourceItems: [
+            { text: "OCR detected text", bbox: { x: 10, y: 50, w: 150, h: 20 }, fromOCR: true },
+          ],
         },
       ],
     };
@@ -240,6 +244,9 @@ describe("textLines in JSON output", () => {
       width: 100,
       height: 15,
       lineNumber: undefined,
+      sourceItems: [
+        { text: "Native text", x: 10, y: 20, width: 100, height: 15, fromOCR: undefined },
+      ],
     });
     expect(result.pages[0].textLines![1]).toStrictEqual({
       text: "OCR detected text",
@@ -248,6 +255,9 @@ describe("textLines in JSON output", () => {
       width: 150,
       height: 20,
       lineNumber: 5,
+      sourceItems: [
+        { text: "OCR detected text", x: 10, y: 50, width: 150, height: 20, fromOCR: true },
+      ],
     });
   });
 

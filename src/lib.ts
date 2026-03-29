@@ -28,5 +28,7 @@ export type {
   ScreenshotResult,
   MarkupData,
   TextLine,
+  TextLineItem,
   JsonTextLine,
+  JsonTextLineItem,
 } from "./core/types.js";
