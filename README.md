@@ -30,6 +30,7 @@ hard stuff so your models see clean, structured data and markdown.
 - **Screenshot Generation**: Generate high-quality page screenshots for LLM agents
 - **Multiple Output Formats**: JSON and Text
 - **Bounding Boxes**: Precise text positioning information
+- **Text Line Tracking**: Optional mapping of reconstructed text lines back to PDF coordinates with source item provenance
 - **Standalone Binary**: No cloud dependencies, runs entirely locally
 - **Multi-platform**: Linux, macOS (Intel/ARM), Windows
 
@@ -146,6 +147,46 @@ const result = await parser.parse('document.pdf');
 console.log(result.text);
 ```
 
+#### Text Line Tracking
+
+Enable `textLineTracking` to map each reconstructed line of text back to its original PDF coordinates. Each line includes a `sourceItems` array with the individual text fragments and their bounding boxes, so you can trace exactly how a line was constructed.
+
+```typescript
+import { LiteParse, searchTextLines } from '@llamaindex/liteparse';
+
+const parser = new LiteParse({ textLineTracking: true });
+const result = await parser.parse('document.pdf');
+
+for (const page of result.pages) {
+  for (const line of page.textLines!) {
+    console.log(`"${line.text}"`);
+    console.log(`  Line bbox: (${line.bbox.x}, ${line.bbox.y}, ${line.bbox.w}, ${line.bbox.h})`);
+    console.log(`  Line number: ${line.lineNumber ?? 'none'}`);
+    console.log(`  Source items: ${line.sourceItems.length}`);
+    for (const item of line.sourceItems) {
+      console.log(`    "${item.text}" at (${item.bbox.x}, ${item.bbox.y})`);
+    }
+  }
+}
+
+// Search for text across lines (handles multi-line spans)
+const matches = searchTextLines(result.pages[0].textLines!, {
+  phrase: 'search phrase here',
+});
+for (const match of matches) {
+  console.log(`Found on line: "${match.text}" bbox: ${JSON.stringify(match.bbox)}`);
+}
+```
+
+Legal documents with printed line numbers in the left margin are automatically detected. Look up by line number for instant coordinate retrieval:
+
+```typescript
+const line14 = page.textLines!.find(tl => tl.lineNumber === 14);
+// line14.text, line14.bbox, line14.sourceItems are all available
+```
+
+This feature is opt-in and has no effect on existing output when disabled (the default).
+
 #### Buffer / Uint8Array Input
 
 You can pass raw bytes directly instead of a file path, which is useful for remote files:
@@ -194,6 +235,7 @@ Options:
   --dpi <dpi>             DPI for rendering (default: "150")
   --no-precise-bbox       Disable precise bounding boxes
   --preserve-small-text   Preserve very small text
+  --text-line-tracking    Track text line bounding box coordinates
   --password <password>   Password for encrypted/protected documents
   --config <file>         Config file (JSON)
   -q, --quiet             Suppress progress output
@@ -356,6 +398,7 @@ Create a `liteparse.config.json` file:
   "outputFormat": "json",
   "preciseBoundingBox": true,
   "preserveVerySmallText": false,
+  "textLineTracking": false,
   "password": "optional_password"
 }
 ```
